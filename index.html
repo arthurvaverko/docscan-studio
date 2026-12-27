@@ -1727,27 +1727,59 @@
 
         if (filter === 'clean' || filter === 'bw' || filter === 'magic') {
           const integral = buildLuminanceIntegral(d, w, h);
-          const radius = Math.max(12, Math.min(64, Math.round(Math.min(w, h) * 0.045)));
+          const radius = Math.max(20, Math.min(120, Math.round(Math.min(w, h) * 0.06)));
           for (let y = 0; y < h; y++) {
             const row = y * w * 4;
             for (let x = 0; x < w; x++) {
               const i = row + x * 4, r = d[i], g = d[i + 1], b = d[i + 2];
               const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-              const localBg = Math.max(45, boxMean(integral, w, h, x, y, radius));
-              if (filter === 'magic') {
-                const gain = Math.min(2.6, 246 / localBg);
+              const localBg = Math.max(60, boxMean(integral, w, h, x, y, radius));
+
+              if (filter === 'clean') {
+                // Gentle Auto: softly evens lighting & lifts paper toward clean white while preserving natural color & ink
+                const rawGain = 238 / localBg;
+                const gain = 1 + (Math.min(1.55, Math.max(0.92, rawGain)) - 1) * 0.62;
                 let nr = r * gain, ng = g * gain, nb = b * gain;
-                const nl = 0.299 * nr + 0.587 * ng + 0.114 * nb, sat = nl > 225 ? 0.5 : 1.24;
-                nr = nl + (nr - nl) * sat; ng = nl + (ng - nl) * sat; nb = nl + (nb - nl) * sat;
-                if (nl > 232 && Math.max(nr, ng, nb) - Math.min(nr, ng, nb) < 26) nr = ng = nb = 255;
+                const nl = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+                // Subtle soft-knee white lift only for very bright neutral paper areas
+                if (nl > 218) {
+                  const chroma = Math.max(nr, ng, nb) - Math.min(nr, ng, nb);
+                  if (chroma < 28) {
+                    const lift = Math.min(1, (nl - 218) / 37) * 0.45 * (1 - chroma / 28);
+                    nr = nr + (255 - nr) * lift;
+                    ng = ng + (255 - ng) * lift;
+                    nb = nb + (255 - nb) * lift;
+                  }
+                }
+                // Very mild contrast polish (1.08x around mid-gray)
+                nr = (nr - 128) * 1.08 + 128;
+                ng = (ng - 128) * 1.08 + 128;
+                nb = (nb - 128) * 1.08 + 128;
+                d[i] = clamp255(nr); d[i + 1] = clamp255(ng); d[i + 2] = clamp255(nb);
+              } else if (filter === 'magic') {
+                // Balanced Color scan: stronger lighting leveling without harsh clipping or oversaturation
+                const rawGain = 242 / localBg;
+                const gain = 1 + (Math.min(1.85, Math.max(0.95, rawGain)) - 1) * 0.78;
+                let nr = r * gain, ng = g * gain, nb = b * gain;
+                const nl = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+                const sat = nl > 228 ? 0.85 : 1.07;
+                nr = nl + (nr - nl) * sat;
+                ng = nl + (ng - nl) * sat;
+                nb = nl + (nb - nl) * sat;
+                if (nl > 222) {
+                  const chroma = Math.max(nr, ng, nb) - Math.min(nr, ng, nb);
+                  if (chroma < 24) {
+                    const lift = Math.min(1, (nl - 222) / 33) * 0.6 * (1 - chroma / 24);
+                    nr = nr + (255 - nr) * lift;
+                    ng = ng + (255 - ng) * lift;
+                    nb = nb + (255 - nb) * lift;
+                  }
+                }
                 d[i] = clamp255(nr); d[i + 1] = clamp255(ng); d[i + 2] = clamp255(nb);
               } else {
+                // Clean B&W: gentler sigmoid keeps fine pencil/ink strokes legible
                 const ratio = lum / localBg;
-                let out;
-                if (filter === 'bw') out = (1 / (1 + Math.exp(-(ratio - 0.87) * 14.0))) * 255;
-                else if (ratio >= 0.96) out = 255;
-                else if (ratio <= 0.55) out = ratio * 65;
-                else { const n = (ratio - 0.55) / 0.41; out = 36 + n * n * (3 - 2 * n) * 219; }
+                const out = (1 / (1 + Math.exp(-(ratio - 0.82) * 8.0))) * 255;
                 d[i] = d[i + 1] = d[i + 2] = clamp255(out);
               }
             }
@@ -1755,7 +1787,7 @@
         }
 
         if (brightness || contrast) {
-          const bs = brightness * 2.1, cf = (259 * (contrast * 2.4 + 255)) / (255 * (259 - contrast * 2.4));
+          const bs = brightness * 1.4, cf = (259 * (contrast * 1.6 + 255)) / (255 * (259 - contrast * 1.6));
           for (let i = 0; i < d.length; i += 4) {
             d[i] = clamp255(cf * (d[i] + bs - 128) + 128);
             d[i + 1] = clamp255(cf * (d[i + 1] + bs - 128) + 128);
@@ -1764,7 +1796,7 @@
         }
 
         if (sharpness > 0 && w > 4 && h > 4) {
-          const amt = (sharpness / 100) * 1.15, copy = new Uint8ClampedArray(d), rb = w * 4;
+          const amt = (sharpness / 100) * 0.6, copy = new Uint8ClampedArray(d), rb = w * 4;
           for (let y = 1; y < h - 1; y++) {
             const row = y * rb;
             for (let x = 1; x < w - 1; x++) {
@@ -1900,8 +1932,8 @@
        * ========================================================================= */
       const COMPRESSION_PRESETS = {
         small: { label: 'Small', quality: 52, maxDim: 1050, forceGray: false },
-        balanced: { label: 'Balanced', quality: 74, maxDim: 1654, forceGray: false },
-        max: { label: 'Max HQ', quality: 92, maxDim: 2480, forceGray: false },
+        balanced: { label: 'Balanced', quality: 80, maxDim: 1850, forceGray: false },
+        max: { label: 'Max HQ', quality: 92, maxDim: 2600, forceGray: false },
       };
 
       const isIOS = () => {
@@ -1938,8 +1970,8 @@
           orientation: 'auto',
           marginPt: 18,
           preset: 'balanced',
-          quality: 74,
-          maxDim: 1654,
+          quality: 80,
+          maxDim: 1850,
           forceGray: false,
         },
         readyPdfBytes: null,
@@ -2334,7 +2366,7 @@
               filter: opts.filter || 'clean',
               brightness: 0,
               contrast: 0,
-              sharpness: typeof opts.sharpness === 'number' ? opts.sharpness : 20,
+              sharpness: typeof opts.sharpness === 'number' ? opts.sharpness : 10,
               thumbUrl: '',
               cachedJpeg: null,
               cachedKey: '',
@@ -2886,7 +2918,7 @@
         els.valDeskew.textContent = `${Number(p.deskew).toFixed(1)}°`;
         els.btnToggleCompare.setAttribute('aria-pressed', String(state.compareMode));
 
-        const hasCustomTune = p.brightness !== 0 || p.contrast !== 0 || p.sharpness !== 20 || p.deskew !== 0 || state.compareMode;
+        const hasCustomTune = p.brightness !== 0 || p.contrast !== 0 || p.sharpness !== 10 || p.deskew !== 0 || state.compareMode;
         els.tuneActiveDot.hidden = !hasCustomTune;
       }
 
@@ -2937,7 +2969,7 @@
 
       // ---- Batch camera scanner with live document detection ----
       const camFileQuads = new WeakMap();
-      const cam = { timer: 0, quad: null, stable: 0, locked: false, shots: 0, auto: true, track: null, audio: null, cooldown: 0, work: document.createElement('canvas') };
+      const cam = { timer: 0, quad: null, stable: 0, locked: false, shots: 0, auto: true, track: null, imageCapture: null, photoDims: null, shooting: false, audio: null, cooldown: 0, work: document.createElement('canvas') };
 
       function camBeep(kind) {
         try {
@@ -3048,40 +3080,114 @@
         }
       }
 
-      function camShoot(fromAuto) {
-        const v = els.cameraVideo; if (!v.videoWidth) return;
-        const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-        c.getContext('2d').drawImage(v, 0, 0);
-        const quad = (cam.quad && cam.locked) ? JSON.parse(JSON.stringify(cam.quad)) : findPageQuad(c, c.width, c.height);
-        camBeep('shutter'); navigator.vibrate?.(25);
+      async function camShoot(fromAuto) {
+        const v = els.cameraVideo;
+        if ((!v.videoWidth && !cam.imageCapture) || cam.shooting) return;
+        cam.shooting = true;
+
+        // Capture normalized quad from the live detector BEFORE taking the photo
+        let quad = (cam.quad && cam.locked) ? JSON.parse(JSON.stringify(cam.quad)) : null;
+        if (!quad && v.videoWidth) {
+          quad = findPageQuad(v, v.videoWidth, v.videoHeight);
+        }
+
+        camBeep('shutter');
+        navigator.vibrate?.(25);
         els.cameraFlash.classList.remove('go'); void els.cameraFlash.offsetWidth; els.cameraFlash.classList.add('go');
         cam.cooldown = 1; cam.stable = 0; cam.locked = false;
-        c.toBlob(async (b) => {
-          if (!b) return;
-          const f = new File([b], `scan-${Date.now()}.jpg`, { type: 'image/jpeg' });
-          if (quad) camFileQuads.set(f, quad);
-          cam.shots++;
-          updateCamStackUI(true);
-          await addImageFiles([f]);
-        }, 'image/jpeg', 0.93);
+
+        let blob = null;
+        // 1. Prefer real hardware still-camera capture (full sensor resolution + hardware autofocus/HDR)
+        if (cam.imageCapture && typeof cam.imageCapture.takePhoto === 'function') {
+          try {
+            const photoOpts = cam.photoDims ? { imageWidth: cam.photoDims.width, imageHeight: cam.photoDims.height } : undefined;
+            blob = await cam.imageCapture.takePhoto(photoOpts);
+          } catch {}
+        }
+
+        // 2. Fallback: high-resolution grabFrame()
+        if (!blob && cam.imageCapture && typeof cam.imageCapture.grabFrame === 'function') {
+          try {
+            const bmp = await cam.imageCapture.grabFrame();
+            const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+            c.getContext('2d').drawImage(bmp, 0, 0);
+            bmp.close?.();
+            blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.97));
+          } catch {}
+        }
+
+        // 3. Final fallback: video element canvas at high JPEG quality
+        if (!blob && v.videoWidth) {
+          const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+          c.getContext('2d').drawImage(v, 0, 0);
+          blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.97));
+        }
+
+        cam.shooting = false;
+        if (!blob) return;
+        const f = new File([blob], `scan-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' });
+        if (quad) camFileQuads.set(f, quad);
+        cam.shots++;
+        updateCamStackUI(true);
+        await addImageFiles([f]);
       }
 
       async function openCamera() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { els.cameraFileInput.click(); return; }
         cam.shots = 0; cam.quad = null; cam.stable = 0; cam.cooldown = 0; cam.locked = false;
+        cam.imageCapture = null; cam.photoDims = null; cam.shooting = false;
         updateCamStackUI(false);
         els.btnCameraTorch.hidden = true;
         els.cameraStatus.textContent = 'Starting camera…';
         try { cam.audio = cam.audio || new (window.AudioContext || window.webkitAudioContext)(); cam.audio.resume(); } catch {}
         els.cameraDialog.showModal();
         try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false,
-          });
-          state.cameraStream = stream; els.cameraVideo.srcObject = stream;
+          let stream;
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: {
+                facingMode: { ideal: 'environment' },
+                width: { ideal: 4096 },
+                height: { ideal: 3072 },
+                resizeMode: { ideal: 'none' },
+              },
+              audio: false,
+            });
+          } catch {
+            // Safe fallback if a device rejects resizeMode or high-res ideal hints
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'environment' } },
+              audio: false,
+            });
+          }
+          state.cameraStream = stream;
+          els.cameraVideo.srcObject = stream;
           cam.track = stream.getVideoTracks()[0];
-          try { const caps = cam.track.getCapabilities?.() || {}; if (caps.torch) { els.btnCameraTorch.hidden = false; els.btnCameraTorch.setAttribute('aria-pressed', 'false'); }
-            if (caps.focusMode?.includes('continuous')) await cam.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch {}
+
+          // Enable continuous autofocus, auto-exposure, and auto white balance
+          try {
+            const caps = cam.track.getCapabilities?.() || {};
+            if (caps.torch) { els.btnCameraTorch.hidden = false; els.btnCameraTorch.setAttribute('aria-pressed', 'false'); }
+            const adv = {};
+            if (caps.focusMode?.includes('continuous')) adv.focusMode = 'continuous';
+            if (caps.exposureMode?.includes('continuous')) adv.exposureMode = 'continuous';
+            if (caps.whiteBalanceMode?.includes('continuous')) adv.whiteBalanceMode = 'continuous';
+            if (Object.keys(adv).length) await cam.track.applyConstraints({ advanced: [adv] });
+          } catch {}
+
+          // Initialize ImageCapture for full-resolution still photos on Android/Chrome/WebView
+          if (typeof ImageCapture === 'function' && cam.track) {
+            try {
+              cam.imageCapture = new ImageCapture(cam.track);
+              const pc = await cam.imageCapture.getPhotoCapabilities?.();
+              if (pc?.imageWidth?.max && pc?.imageHeight?.max) {
+                cam.photoDims = { width: pc.imageWidth.max, height: pc.imageHeight.max };
+              }
+            } catch {
+              cam.imageCapture = null;
+            }
+          }
+
           els.cameraStatus.textContent = 'Point at a document';
           clearInterval(cam.timer); cam.timer = setInterval(camTick, 130);
         } catch { els.cameraStatus.textContent = 'Camera blocked. Use gallery below.'; }
@@ -3089,7 +3195,7 @@
       const stopCamera = () => {
         clearInterval(cam.timer);
         if (state.cameraStream) { state.cameraStream.getTracks().forEach((t) => t.stop()); state.cameraStream = null; }
-        els.cameraVideo.srcObject = null; cam.track = null;
+        els.cameraVideo.srcObject = null; cam.track = null; cam.imageCapture = null; cam.photoDims = null; cam.shooting = false;
         if (cam.shots) camBeep('done');
       };
       els.btnEmptyCamera.addEventListener('click', openCamera);
