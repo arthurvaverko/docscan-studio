@@ -2406,6 +2406,15 @@
         }
         const hadPages = state.pages.length > 0;
         const baseName = (file.name || 'document.pdf').replace(/\.pdf$/i, '');
+        const s = state.exportSettings;
+        const targetMax = Math.min(1600, Math.max(900, s.maxDim || 1600));
+        const encQuality = Math.max(0.5, Math.min(0.92, s.quality / 100));
+        const globalKey = `${s.maxDim}|${s.quality}|${s.forceGray ? 1 : 0}`;
+        const thumbCanvas = document.createElement('canvas');
+        const thumbCtx = thumbCanvas.getContext('2d');
+        const renderCanvas = document.createElement('canvas');
+        const renderCtx = renderCanvas.getContext('2d', { alpha: false });
+
         try {
           window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
           setPdfBusy(`Reading ${file.name}…`);
@@ -2413,38 +2422,90 @@
           const pdf = await window.pdfjsLib.getDocument({ data }).promise;
           const total = pdf.numPages;
           const perPageOrig = Math.max(1, Math.round((file.size || 0) / total));
-          const rendered = [];
 
+          if (!hadPages) {
+            state.exportSettings.filename = `${baseName}-compressed`;
+            els.pdfFilename.value = state.exportSettings.filename;
+          }
+
+          let added = 0;
           for (let i = 1; i <= total; i++) {
-            setPdfBusy(`Loading PDF page ${i} of ${total}…`);
+            setPdfBusy(total === 1 ? 'Loading PDF page…' : `Loading page ${i} of ${total}…`);
             const pdfPage = await pdf.getPage(i);
             const vp1 = pdfPage.getViewport({ scale: 1 });
             const maxDim = Math.max(vp1.width, vp1.height) || 1;
-            const scale = Math.min(2.5, Math.max(1.0, 2000 / maxDim));
+            const scale = Math.min(1.9, Math.max(0.8, targetMax / maxDim));
             const vp = pdfPage.getViewport({ scale });
 
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.max(1, Math.round(vp.width));
-            canvas.height = Math.max(1, Math.round(vp.height));
-            const ctx = canvas.getContext('2d', { alpha: false });
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            await pdfPage.render({ canvasContext: ctx, viewport: vp }).promise;
+            const w = Math.max(1, Math.round(vp.width));
+            const h = Math.max(1, Math.round(vp.height));
+            renderCanvas.width = w;
+            renderCanvas.height = h;
+            renderCtx.fillStyle = '#ffffff';
+            renderCtx.fillRect(0, 0, w, h);
+            await pdfPage.render({ canvasContext: renderCtx, viewport: vp }).promise;
 
-            const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.94));
-            if (blob) {
-              rendered.push(new File([blob], `${baseName}-p${i}.jpg`, { type: 'image/jpeg' }));
+            // Fast thumbnail directly from rendered canvas (avoids re-rendering page)
+            const tScale = Math.min(1, 160 / Math.max(w, h));
+            thumbCanvas.width = Math.max(1, Math.round(w * tScale));
+            thumbCanvas.height = Math.max(1, Math.round(h * tScale));
+            thumbCtx.drawImage(renderCanvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+            const thumbUrl = thumbCanvas.toDataURL('image/jpeg', 0.68);
+
+            // Single-pass JPEG encode: reused for BOTH the page <img> AND cached PDF output!
+            const blob = await new Promise((res) => renderCanvas.toBlob(res, 'image/jpeg', encQuality));
+            if (!blob) continue;
+            const jpegBytes = new Uint8Array(await blob.arrayBuffer());
+            const { img, url } = await loadImageFromBlob(blob);
+
+            const page = {
+              id: `page-${state.nextId++}`,
+              rev: 1,
+              name: `${baseName}-p${i}.jpg`,
+              originalBytes: perPageOrig,
+              img,
+              objectUrl: url,
+              rotation: 0,
+              deskew: 0,
+              quad: defaultQuad(),
+              filter: 'original',
+              brightness: 0,
+              contrast: 0,
+              sharpness: 0,
+              thumbUrl,
+              cachedJpeg: s.forceGray ? null : jpegBytes,
+              cachedKey: s.forceGray ? '' : `1:${globalKey}`,
+              cachedW: w,
+              cachedH: h,
+            };
+
+            state.pages.push(page);
+            added++;
+            pdfPage.cleanup?.();
+
+            // Show page 1 immediately so the app feels instant!
+            if (added === 1 && !hadPages) {
+              state.selectedId = page.id;
+              renderFilmstrip();
+              syncAllUI();
+              renderStage();
+            } else if (i === total || i % 2 === 0) {
+              renderFilmstrip();
+              syncNavChevrons();
             }
+
+            // Yield to browser UI thread between pages on mobile
+            if (i < total) await new Promise((r) => setTimeout(r, 0));
           }
 
-          if (rendered.length) {
-            if (!hadPages) {
-              state.exportSettings.filename = `${baseName}-compressed`;
-              els.pdfFilename.value = state.exportSettings.filename;
-            }
-            await addImageFiles(rendered, { filter: 'original', sharpness: 0, originalBytesPerPage: perPageOrig });
-            setTimeout(() => setPopover('size'), 180);
-            announce(`Loaded ${rendered.length} ${rendered.length === 1 ? 'page' : 'pages'} from ${file.name}. Pick a compression level.`);
+          if (added > 0) {
+            if (!state.selectedId) state.selectedId = state.pages[0].id;
+            renderFilmstrip();
+            syncAllUI();
+            renderStage();
+            await runPdfPrebuild();
+            setTimeout(() => setPopover('size'), 120);
+            announce(`Loaded ${added} ${added === 1 ? 'page' : 'pages'} from ${file.name}. Pick a compression level.`);
           }
           await pdf.destroy();
         } catch (err) {

@@ -50,7 +50,13 @@ public class MainActivity extends Activity {
                 : path.endsWith(".html") ? "text/html"
                 : path.endsWith(".svg") ? "image/svg+xml"
                 : "application/octet-stream";
-              return new WebResourceResponse(mime, "UTF-8", is);
+              WebResourceResponse resp = new WebResourceResponse(mime, "UTF-8", is);
+              if (path.startsWith("vendor/")) {
+                java.util.Map<String, String> headers = new java.util.HashMap<>();
+                headers.put("Cache-Control", "public, max-age=31536000, immutable");
+                resp.setResponseHeaders(headers);
+              }
+              return resp;
             } catch (Exception ignored) {}
           }
         }
