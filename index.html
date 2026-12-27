@@ -299,11 +299,17 @@
       max-inline-size: 300px;
     }
 
+    .empty-cta-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
     .cta-big {
       inline-size: 100%;
-      block-size: 44px;
+      block-size: 46px;
       border-radius: 13px;
-      border: none;
+      border: 1px solid var(--accent);
       background: var(--accent);
       color: var(--accent-fg);
       font-size: 14px;
@@ -313,13 +319,23 @@
       justify-content: center;
       gap: 8px;
       cursor: pointer;
-      transition: opacity 120ms ease, transform 80ms ease;
+      transition: opacity 120ms ease, background-color 120ms ease, transform 80ms ease;
     }
     .cta-big:hover { opacity: 0.92; }
     .cta-big:active { transform: scale(0.99); }
 
+    .cta-big.cta-secondary {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--fg);
+    }
+    .cta-big.cta-secondary:hover {
+      opacity: 1;
+      background: var(--subtle);
+    }
+
     .empty-sub-actions {
-      margin-top: 16px;
+      margin-top: 14px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -343,6 +359,24 @@
     .ghost-link:hover {
       color: var(--fg);
       background: var(--subtle);
+    }
+
+    .pdf-busy {
+      position: fixed;
+      inset: auto auto 24px 50%;
+      transform: translateX(-50%);
+      z-index: 70;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-size: 13px;
+      font-weight: 550;
+      box-shadow: var(--pop-shadow);
+      white-space: nowrap;
     }
 
     /* Active Single-View Studio */
@@ -847,25 +881,130 @@
     .cam-flash.go { animation:camflash .25s ease-out; }
     @keyframes camflash { 0%{opacity:.85} 100%{opacity:0} }
     .cam-top { position:absolute; inset:0 0 auto 0; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:max(12px,env(safe-area-inset-top)) 14px 12px; background:linear-gradient(#0009,#0000); }
-    .cam-icon { inline-size:42px; block-size:42px; border-radius:50%; border:0; background:#0007; color:#fff; display:grid; place-items:center; backdrop-filter:blur(8px); }
-    .cam-icon[aria-pressed="true"] { background:#facc15; color:#111; }
-    .cam-status { margin:0; padding:7px 14px; border-radius:99px; background:#0007; backdrop-filter:blur(8px); font-size:13px; font-weight:550; text-align:center; }
-    .cam-status[data-lock="true"] { background:#16a34aee; }
-    .cam-bar { display:flex; align-items:center; justify-content:space-between; padding:14px 22px 10px; background:#000; }
-    .cam-bar > * { flex:1; }
-    .cam-shutter { flex:0 0 76px; inline-size:76px; block-size:76px; border-radius:50%; border:4px solid #fff; background:transparent; padding:4px; }
-    .cam-shutter span { display:block; inline-size:100%; block-size:100%; border-radius:50%; background:#fff; transition:transform .1s; }
+    .cam-icon { inline-size:40px; block-size:40px; border-radius:999px; border:1px solid rgba(255,255,255,0.16); background:rgba(15,17,22,0.58); color:#fff; display:grid; place-items:center; backdrop-filter:blur(10px); cursor:pointer; }
+    .cam-icon[aria-pressed="true"] { background:#facc15; border-color:#facc15; color:#111; }
+    .cam-status { margin:0; padding:7px 14px; border-radius:999px; border:1px solid rgba(255,255,255,0.12); background:rgba(15,17,22,0.6); backdrop-filter:blur(10px); font-size:13px; font-weight:550; text-align:center; }
+    .cam-status[data-lock="true"] { background:#16a34aee; border-color:#22c55e; }
+
+    /* Floating Paper Stack FAB Counter */
+    .cam-stack-fab {
+      position:absolute;
+      inset:auto 16px 16px auto;
+      inline-size:54px;
+      block-size:54px;
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,0.22);
+      background:rgba(18,21,28,0.74);
+      backdrop-filter:blur(12px);
+      color:#fff;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:0;
+      cursor:pointer;
+      box-shadow:0 8px 24px rgba(0,0,0,0.45);
+      transition:transform 140ms cubic-bezier(0.2,0.8,0.2,1), background-color 140ms ease, border-color 140ms ease;
+    }
+    .cam-stack-fab:hover { background:rgba(30,34,44,0.88); }
+    .cam-stack-fab:active { transform:scale(0.94); }
+    .cam-stack-fab[data-has-shots="true"] {
+      background:#f8fafc;
+      border-color:#f8fafc;
+      color:#0a0c10;
+    }
+    .cam-stack-fab.pop { animation:campop 260ms cubic-bezier(0.2,1.25,0.3,1); }
+    @keyframes campop { 0%{transform:scale(1)} 45%{transform:scale(1.18)} 100%{transform:scale(1)} }
+    .cam-stack-badge {
+      position:absolute;
+      inset:-7px -7px auto auto;
+      min-inline-size:22px;
+      block-size:22px;
+      padding:0 6px;
+      border-radius:999px;
+      background:#16a34a;
+      color:#ffffff;
+      border:2px solid #000;
+      font-family:var(--font-mono);
+      font-size:11.5px;
+      font-weight:700;
+      font-variant-numeric:tabular-nums;
+      display:grid;
+      place-items:center;
+      line-height:1;
+    }
+    .cam-stack-fab[data-has-shots="false"] .cam-stack-badge {
+      background:rgba(255,255,255,0.22);
+      color:#e2e8f0;
+    }
+
+    .cam-bar {
+      display:grid;
+      grid-template-columns:1fr auto 1fr;
+      align-items:center;
+      gap:12px;
+      padding:16px 20px 10px;
+      background:#000;
+    }
+    .cam-shutter {
+      justify-self:center;
+      inline-size:74px;
+      block-size:74px;
+      border-radius:999px;
+      border:3.5px solid #fff;
+      background:transparent;
+      padding:4px;
+      cursor:pointer;
+    }
+    .cam-shutter span { display:block; inline-size:100%; block-size:100%; border-radius:999px; background:#fff; transition:transform .1s ease; }
     .cam-shutter:active span { transform:scale(.85); }
-    .cam-thumbbtn { position:relative; justify-self:start; inline-size:56px; block-size:56px; max-inline-size:56px; flex:0 0 56px; border-radius:12px; border:2px solid #fff6; background:#222; color:#fff; padding:0; overflow:visible; font-size:13px; font-weight:600; }
-    .cam-thumbbtn img { inline-size:100%; block-size:100%; object-fit:cover; border-radius:10px; display:block; }
-    .cam-thumbbtn:disabled .cam-done-label { opacity:.4; }
-    .cam-thumbbtn:not(:disabled) { border-color:#fff; }
-    .cam-thumbbtn img:not([hidden]) ~ .cam-done-label { display:none; }
-    .cam-count { position:absolute; inset:-8px -8px auto auto; min-inline-size:22px; block-size:22px; border-radius:11px; background:#2563eb; color:#fff; font-size:12px; display:grid; place-items:center; padding:0 6px; }
-    .cam-auto { flex:0 0 auto; margin-inline-start:auto; display:flex; align-items:center; gap:7px; border:0; background:#ffffff1f; color:#fff; padding:9px 14px; border-radius:99px; font-size:13px; font-weight:600; }
-    .cam-auto-dot { inline-size:9px; block-size:9px; border-radius:50%; background:#777; }
+    .cam-auto {
+      justify-self:start;
+      display:inline-flex;
+      align-items:center;
+      gap:7px;
+      block-size:38px;
+      border:1px solid rgba(255,255,255,0.16);
+      background:rgba(255,255,255,0.09);
+      color:#f1f5f9;
+      padding:0 14px;
+      border-radius:999px;
+      font-size:13px;
+      font-weight:550;
+      cursor:pointer;
+      transition:background-color 120ms ease, border-color 120ms ease;
+    }
+    .cam-auto:hover { background:rgba(255,255,255,0.15); }
+    .cam-auto-dot { inline-size:8px; block-size:8px; border-radius:50%; background:#64748b; }
     .cam-auto[aria-pressed="true"] .cam-auto-dot { background:#22c55e; box-shadow:0 0 8px #22c55e; }
-    .cam-link { border:0; background:#000; color:#9ca3af; font-size:12px; padding:2px 0 max(12px,env(safe-area-inset-bottom)); }
+
+    /* Pretty Done button matching DocScan pill-primary design system */
+    .cam-done {
+      justify-self:end;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:6px;
+      block-size:38px;
+      padding:0 16px;
+      border-radius:999px;
+      border:1px solid #f8fafc;
+      background:#f8fafc;
+      color:#0a0c10;
+      font-size:13px;
+      font-weight:600;
+      white-space:nowrap;
+      cursor:pointer;
+      transition:background-color 120ms ease, transform 80ms ease, opacity 120ms ease, border-color 120ms ease;
+    }
+    .cam-done:hover:not(:disabled) { background:#e2e8f0; border-color:#e2e8f0; }
+    .cam-done:active:not(:disabled) { transform:scale(0.97); }
+    .cam-done:disabled {
+      background:rgba(255,255,255,0.1);
+      border-color:rgba(255,255,255,0.18);
+      color:rgba(255,255,255,0.45);
+      cursor:not-allowed;
+    }
+    .cam-link { border:0; background:#000; color:#9ca3af; font-size:12px; padding:2px 0 max(12px,env(safe-area-inset-bottom)); cursor:pointer; }
 
     .dlg-wrap {
       display: flex;
@@ -959,7 +1098,8 @@
   <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Hidden file pickers -->
-  <input id="file-input" type="file" accept="image/*" multiple class="visually-hidden" aria-label="Upload photos to scan">
+  <input id="file-input" type="file" accept="image/*,application/pdf,.pdf" multiple class="visually-hidden" aria-label="Upload photos or PDF to scan or compress">
+  <input id="pdf-input" type="file" accept="application/pdf,.pdf" class="visually-hidden" aria-label="Upload existing PDF to compress">
   <input id="camera-file-input" type="file" accept="image/*" capture="environment" class="visually-hidden" aria-label="Take photo with camera">
 
   <!-- Hidden iOS server-attachment download form (prevents Safari/Chrome iOS inline blob webpage) -->
@@ -971,7 +1111,7 @@
 
   <!-- Drag & drop veil -->
   <div id="window-drop-overlay" class="drop-veil" hidden>
-    <div class="drop-veil-card">Drop images to add pages</div>
+    <div class="drop-veil-card">Drop images or PDF to add pages</div>
   </div>
 
   <!-- Minimal Single-Row Top Bar -->
@@ -1028,24 +1168,34 @@
           <rect x="7" y="7" width="10" height="10" rx="1.5"/>
         </svg>
       </div>
-      <h2>Scan images to PDF</h2>
-      <p>Clean up shadows, straighten pages, and compress into one crisp PDF — privately on your device.</p>
+      <h2>Scan images or compress PDF</h2>
+      <p>Clean up shadows, straighten pages, and reduce PDF size — privately on your device.</p>
 
-      <button id="btn-empty-upload" type="button" class="cta-big">
-        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        <span>Select Photos</span>
-      </button>
-
-      <div class="empty-sub-actions">
-        <button id="btn-empty-camera" type="button" class="ghost-link">
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+      <div class="empty-cta-stack">
+        <button id="btn-empty-camera" type="button" class="cta-big">
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
           <span>Take photo</span>
         </button>
-        <span style="color:var(--border-strong);" aria-hidden="true">·</span>
-        <button id="btn-empty-samples" type="button" class="ghost-link">Try 3 sample scans</button>
+
+        <button id="btn-empty-upload" type="button" class="cta-big cta-secondary">
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Select Photos</span>
+        </button>
+      </div>
+
+      <div class="empty-sub-actions">
+        <button id="btn-empty-pdf" type="button" class="ghost-link">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><polyline points="9 15 12 18 15 15"/></svg>
+          <span>Upload &amp; compress existing PDF</span>
+        </button>
       </div>
     </div>
   </main>
+
+  <div id="pdf-import-status" class="pdf-busy" role="status" aria-live="polite" hidden>
+    <span class="spin" aria-hidden="true"></span>
+    <span id="pdf-import-text">Loading PDF…</span>
+  </div>
 
   <!-- Screen 2: Sleek Single-View Workspace -->
   <section id="active-stage" class="workspace" aria-label="Document scanner workspace" hidden>
@@ -1274,15 +1424,26 @@
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
           </button>
         </div>
+
+        <!-- FAB: Paper Stack Batch Counter -->
+        <button id="camera-stack-fab" type="button" class="cam-stack-fab" data-has-shots="false" aria-label="0 pages captured in batch. Tap to finish." title="Captured pages in batch">
+          <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/>
+            <path d="M18 6h1a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-1"/>
+            <line x1="8" y1="8" x2="12" y2="8"/>
+            <line x1="8" y1="12" x2="12" y2="12"/>
+          </svg>
+          <span id="camera-count" class="cam-stack-badge">0</span>
+        </button>
       </div>
       <div class="cam-bar">
-        <button id="btn-camera-done" type="button" class="cam-thumbbtn" aria-label="Done, use captured pages" disabled>
-          <img id="camera-last" alt="" hidden><span id="camera-count" class="cam-count" hidden>0</span>
-          <span class="cam-done-label">Done</span>
-        </button>
-        <button id="btn-camera-snap" type="button" class="cam-shutter" aria-label="Capture page"><span></span></button>
         <button id="btn-camera-auto" type="button" class="cam-auto" aria-pressed="true">
           <span class="cam-auto-dot"></span>Auto
+        </button>
+        <button id="btn-camera-snap" type="button" class="cam-shutter" aria-label="Capture page"><span></span></button>
+        <button id="btn-camera-done" type="button" class="cam-done" aria-label="Done, use captured pages" disabled>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Done</span>
         </button>
       </div>
       <button id="btn-camera-fallback" type="button" class="cam-link">Choose from gallery</button>
@@ -1303,6 +1464,7 @@
     </form>
   </dialog>
 
+  <script src="vendor/pdf.min.js"></script>
   <script>
     (() => {
       'use strict';
@@ -1789,6 +1951,7 @@
       const els = {
         liveAnnouncer: $('live-announcer'),
         fileInput: $('file-input'),
+        pdfInput: $('pdf-input'),
         cameraFileInput: $('camera-file-input'),
         iosForm: $('ios-download-form'),
         iosFile: $('ios-download-file'),
@@ -1810,7 +1973,9 @@
         activeStage: $('active-stage'),
         btnEmptyUpload: $('btn-empty-upload'),
         btnEmptyCamera: $('btn-empty-camera'),
-        btnEmptySamples: $('btn-empty-samples'),
+        btnEmptyPdf: $('btn-empty-pdf'),
+        pdfImportStatus: $('pdf-import-status'),
+        pdfImportText: $('pdf-import-text'),
         stageViewport: $('stage-viewport'),
         stageCanvas: $('stage-canvas'),
         btnPrevPage: $('btn-prev-page'),
@@ -1868,7 +2033,7 @@
         btnCloseCamera: $('btn-close-camera'),
         btnCameraSnap: $('btn-camera-snap'),
         btnCameraFallback: $('btn-camera-fallback'),
-        cameraOverlay: $('camera-overlay'), cameraFlash: $('camera-flash'), cameraLast: $('camera-last'), cameraCount: $('camera-count'),
+        cameraOverlay: $('camera-overlay'), cameraFlash: $('camera-flash'), cameraStackFab: $('camera-stack-fab'), cameraCount: $('camera-count'),
         btnCameraDone: $('btn-camera-done'), btnCameraAuto: $('btn-camera-auto'), btnCameraTorch: $('btn-camera-torch'),
         confirmClearDialog: $('confirm-clear-dialog'),
       };
@@ -2149,7 +2314,7 @@
         if (imgEl) imgEl.src = page.thumbUrl;
       }
 
-      async function addImageFiles(fileList) {
+      async function addImageFiles(fileList, opts = {}) {
         const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
         if (!files.length) return;
         let added = 0;
@@ -2160,16 +2325,16 @@
               id: `page-${state.nextId++}`,
               rev: 1,
               name: file.name || `scan-${state.pages.length + 1}.jpg`,
-              originalBytes: file.size || 0,
+              originalBytes: typeof opts.originalBytesPerPage === 'number' ? opts.originalBytesPerPage : (file.size || 0),
               img,
               objectUrl: url,
               rotation: 0,
               deskew: 0,
               quad: camFileQuads.get(file) || defaultQuad(),
-              filter: 'clean',
+              filter: opts.filter || 'clean',
               brightness: 0,
               contrast: 0,
-              sharpness: 20,
+              sharpness: typeof opts.sharpness === 'number' ? opts.sharpness : 20,
               thumbUrl: '',
               cachedJpeg: null,
               cachedKey: '',
@@ -2189,6 +2354,81 @@
           schedulePdfPrebuild(60);
           announce(`Added ${added} ${added === 1 ? 'page' : 'pages'}.`);
         }
+      }
+
+      const isPdfFile = (f) => f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
+
+      function setPdfBusy(msg) {
+        if (!msg) {
+          els.pdfImportStatus.hidden = true;
+          return;
+        }
+        els.pdfImportText.textContent = msg;
+        els.pdfImportStatus.hidden = false;
+      }
+
+      async function importPdfFile(file) {
+        if (!window.pdfjsLib) {
+          announce('PDF reader not available. Please try again.');
+          return;
+        }
+        const hadPages = state.pages.length > 0;
+        const baseName = (file.name || 'document.pdf').replace(/\.pdf$/i, '');
+        try {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+          setPdfBusy(`Reading ${file.name}…`);
+          const data = new Uint8Array(await file.arrayBuffer());
+          const pdf = await window.pdfjsLib.getDocument({ data }).promise;
+          const total = pdf.numPages;
+          const perPageOrig = Math.max(1, Math.round((file.size || 0) / total));
+          const rendered = [];
+
+          for (let i = 1; i <= total; i++) {
+            setPdfBusy(`Loading PDF page ${i} of ${total}…`);
+            const pdfPage = await pdf.getPage(i);
+            const vp1 = pdfPage.getViewport({ scale: 1 });
+            const maxDim = Math.max(vp1.width, vp1.height) || 1;
+            const scale = Math.min(2.5, Math.max(1.0, 2000 / maxDim));
+            const vp = pdfPage.getViewport({ scale });
+
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(vp.width));
+            canvas.height = Math.max(1, Math.round(vp.height));
+            const ctx = canvas.getContext('2d', { alpha: false });
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await pdfPage.render({ canvasContext: ctx, viewport: vp }).promise;
+
+            const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.94));
+            if (blob) {
+              rendered.push(new File([blob], `${baseName}-p${i}.jpg`, { type: 'image/jpeg' }));
+            }
+          }
+
+          if (rendered.length) {
+            if (!hadPages) {
+              state.exportSettings.filename = `${baseName}-compressed`;
+              els.pdfFilename.value = state.exportSettings.filename;
+            }
+            await addImageFiles(rendered, { filter: 'original', sharpness: 0, originalBytesPerPage: perPageOrig });
+            setTimeout(() => setPopover('size'), 180);
+            announce(`Loaded ${rendered.length} ${rendered.length === 1 ? 'page' : 'pages'} from ${file.name}. Pick a compression level.`);
+          }
+          await pdf.destroy();
+        } catch (err) {
+          console.error('PDF import failed:', err);
+          announce('Could not open PDF (it may be password-protected or corrupted).');
+        } finally {
+          setPdfBusy('');
+        }
+      }
+
+      async function handleUploadedFiles(fileList) {
+        const list = Array.from(fileList || []);
+        const imgs = list.filter((f) => f.type.startsWith('image/'));
+        const pdfs = list.filter(isPdfFile);
+        if (imgs.length) await addImageFiles(imgs);
+        for (const pdf of pdfs) await importPdfFile(pdf);
       }
 
       function renderFilmstrip() {
@@ -2686,18 +2926,14 @@
         if (i >= 0 && i < state.pages.length - 1) selectPage(state.pages[i + 1].id);
       });
 
-      // File upload & sample triggers
+      // File upload triggers (images + existing PDF compression)
       const openPicker = () => els.fileInput.click();
       els.btnEmptyUpload.addEventListener('click', openPicker);
       els.btnAddMore.addEventListener('click', openPicker);
-      els.fileInput.addEventListener('change', (e) => { addImageFiles(e.target.files); e.target.value = ''; });
+      els.btnEmptyPdf.addEventListener('click', () => els.pdfInput.click());
+      els.fileInput.addEventListener('change', (e) => { handleUploadedFiles(e.target.files); e.target.value = ''; });
+      els.pdfInput.addEventListener('change', (e) => { handleUploadedFiles(e.target.files); e.target.value = ''; });
       els.cameraFileInput.addEventListener('change', (e) => { addImageFiles(e.target.files); e.target.value = ''; });
-
-      els.btnEmptySamples.addEventListener('click', async () => {
-        els.btnEmptySamples.disabled = true;
-        try { await addImageFiles(await generateSampleDocuments()); }
-        finally { els.btnEmptySamples.disabled = false; }
-      });
 
       // ---- Batch camera scanner with live document detection ----
       const camFileQuads = new WeakMap();
@@ -2799,6 +3035,19 @@
         if (cam.auto && cam.locked && !cam.cooldown && cam.stable >= 7) camShoot(true);
       }
 
+      function updateCamStackUI(pop = false) {
+        const has = cam.shots > 0;
+        els.cameraCount.textContent = String(cam.shots);
+        els.cameraStackFab.dataset.hasShots = String(has);
+        els.cameraStackFab.setAttribute('aria-label', `${cam.shots} ${cam.shots === 1 ? 'page' : 'pages'} captured in batch.${has ? ' Tap to finish.' : ''}`);
+        els.btnCameraDone.disabled = !has;
+        if (pop) {
+          els.cameraStackFab.classList.remove('pop');
+          void els.cameraStackFab.offsetWidth;
+          els.cameraStackFab.classList.add('pop');
+        }
+      }
+
       function camShoot(fromAuto) {
         const v = els.cameraVideo; if (!v.videoWidth) return;
         const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
@@ -2812,8 +3061,7 @@
           const f = new File([b], `scan-${Date.now()}.jpg`, { type: 'image/jpeg' });
           if (quad) camFileQuads.set(f, quad);
           cam.shots++;
-          els.cameraLast.src = URL.createObjectURL(b); els.cameraLast.hidden = false;
-          els.cameraCount.textContent = String(cam.shots); els.cameraCount.hidden = false; els.btnCameraDone.disabled = false;
+          updateCamStackUI(true);
           await addImageFiles([f]);
         }, 'image/jpeg', 0.93);
       }
@@ -2821,7 +3069,8 @@
       async function openCamera() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { els.cameraFileInput.click(); return; }
         cam.shots = 0; cam.quad = null; cam.stable = 0; cam.cooldown = 0; cam.locked = false;
-        els.cameraLast.hidden = true; els.cameraCount.hidden = true; els.btnCameraDone.disabled = true; els.btnCameraTorch.hidden = true;
+        updateCamStackUI(false);
+        els.btnCameraTorch.hidden = true;
         els.cameraStatus.textContent = 'Starting camera…';
         try { cam.audio = cam.audio || new (window.AudioContext || window.webkitAudioContext)(); cam.audio.resume(); } catch {}
         els.cameraDialog.showModal();
@@ -2847,6 +3096,10 @@
       els.btnCameraStrip.addEventListener('click', openCamera);
       els.btnCloseCamera.addEventListener('click', () => els.cameraDialog.close());
       els.btnCameraDone.addEventListener('click', () => els.cameraDialog.close());
+      els.cameraStackFab.addEventListener('click', () => {
+        if (cam.shots > 0) els.cameraDialog.close();
+        else els.cameraStatus.textContent = 'Point at a document & capture';
+      });
       els.btnCameraFallback.addEventListener('click', () => { els.cameraDialog.close(); els.cameraFileInput.click(); });
       els.cameraDialog.addEventListener('close', stopCamera);
       els.btnCameraSnap.addEventListener('click', () => camShoot(false));
@@ -2870,7 +3123,7 @@
       });
       window.addEventListener('drop', (e) => {
         dragDepth = 0; els.windowDropOverlay.hidden = true;
-        if (e.dataTransfer?.files?.length) { e.preventDefault(); addImageFiles(e.dataTransfer.files); }
+        if (e.dataTransfer?.files?.length) { e.preventDefault(); handleUploadedFiles(e.dataTransfer.files); }
       });
       document.addEventListener('paste', (e) => {
         const fs = [];
@@ -3070,6 +3323,8 @@
         rebuildPdfFromCachedJpegsSync,
         triggerSavePdf,
         isIOS,
+        importPdfFile,
+        loadSamples: async () => addImageFiles(await generateSampleDocuments()),
       };
 
       syncAllUI();

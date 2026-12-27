@@ -36,7 +36,27 @@ public class MainActivity extends Activity {
     s.setDomStorageEnabled(true);
     s.setMediaPlaybackRequiresUserGesture(false);
     web.addJavascriptInterface(new Bridge(), "DocScanAndroid");
-    web.setWebViewClient(new WebViewClient());
+    web.setWebViewClient(new WebViewClient() {
+      @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+        Uri uri = req.getUrl();
+        if (uri != null && "docscan.app".equals(uri.getHost())) {
+          String path = uri.getPath();
+          if (path != null && path.startsWith("/")) path = path.substring(1);
+          if (path != null && !path.isEmpty() && !path.contains("..")) {
+            try {
+              InputStream is = getAssets().open(path);
+              String mime = path.endsWith(".js") ? "application/javascript"
+                : path.endsWith(".css") ? "text/css"
+                : path.endsWith(".html") ? "text/html"
+                : path.endsWith(".svg") ? "image/svg+xml"
+                : "application/octet-stream";
+              return new WebResourceResponse(mime, "UTF-8", is);
+            } catch (Exception ignored) {}
+          }
+        }
+        return super.shouldInterceptRequest(view, req);
+      }
+    });
     web.setWebChromeClient(new WebChromeClient() {
       @Override public void onPermissionRequest(final PermissionRequest r) {
         runOnUiThread(() -> {
@@ -49,9 +69,17 @@ public class MainActivity extends Activity {
         fileCb = cb;
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("image/*");
-        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        try { startActivityForResult(Intent.createChooser(i, "Select images"), REQ_FILE); }
+        String[] accepts = p != null ? p.getAcceptTypes() : null;
+        boolean pdfOnly = accepts != null && accepts.length > 0 && accepts[0] != null
+          && (accepts[0].contains("pdf")) && !accepts[0].contains("image");
+        if (pdfOnly) {
+          i.setType("application/pdf");
+        } else {
+          i.setType("*/*");
+          i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "application/pdf"});
+          i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        }
+        try { startActivityForResult(Intent.createChooser(i, pdfOnly ? "Select PDF" : "Select images or PDF"), REQ_FILE); }
         catch (Exception e) { fileCb = null; return false; }
         return true;
       }
